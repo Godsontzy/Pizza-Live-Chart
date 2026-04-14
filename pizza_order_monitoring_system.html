@@ -1,0 +1,702 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Pizza Order Monitoring System</title>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js"></script>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Syne:wght@400;500;700&family=DM+Sans:wght@400;500&display=swap');
+
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg: #0f0e0c;
+      --surface: #1a1916;
+      --surface2: #222120;
+      --border: rgba(255,255,255,0.08);
+      --border2: rgba(255,255,255,0.14);
+      --text: #f0ede8;
+      --muted: #8a8780;
+      --accent: #e8643a;
+      --accent2: #f0a04a;
+      --green: #4caf7d;
+      --red: #e05252;
+      --amber: #e0a040;
+      --font-head: 'Syne', sans-serif;
+      --font-body: 'DM Sans', sans-serif;
+      --radius: 10px;
+      --radius-lg: 16px;
+    }
+
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: var(--font-body);
+      font-size: 14px;
+      min-height: 100vh;
+      padding: 2rem;
+    }
+
+    /* ── Header ─────────────────────────────────── */
+    .header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 2rem;
+    }
+    .logo {
+      font-family: var(--font-head);
+      font-size: 22px;
+      font-weight: 700;
+      color: var(--text);
+      letter-spacing: -0.02em;
+    }
+    .logo span { color: var(--accent); }
+    .header-sub { font-size: 12px; color: var(--muted); margin-top: 2px; }
+    .live-badge {
+      display: flex; align-items: center; gap: 6px;
+      font-size: 11px; color: var(--green);
+      background: rgba(76,175,125,0.1);
+      border: 0.5px solid rgba(76,175,125,0.3);
+      border-radius: 20px;
+      padding: 4px 10px;
+      font-family: var(--font-head);
+    }
+    .live-dot {
+      width: 6px; height: 6px; border-radius: 50%;
+      background: var(--green);
+      animation: pulse 1.8s infinite;
+    }
+    @keyframes pulse {
+      0%, 100% { opacity: 1; transform: scale(1); }
+      50% { opacity: 0.4; transform: scale(0.7); }
+    }
+
+    /* ── Metrics ─────────────────────────────────── */
+    .metrics {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 12px;
+      margin-bottom: 1.5rem;
+    }
+    .metric {
+      background: var(--surface);
+      border: 0.5px solid var(--border);
+      border-radius: var(--radius-lg);
+      padding: 1rem 1.25rem;
+      position: relative;
+      overflow: hidden;
+    }
+    .metric::before {
+      content: '';
+      position: absolute;
+      top: 0; left: 0; right: 0;
+      height: 2px;
+      background: var(--accent-line, var(--accent));
+      opacity: 0.6;
+    }
+    .metric-label { font-size: 11px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.06em; margin-bottom: 6px; }
+    .metric-val { font-size: 26px; font-weight: 700; font-family: var(--font-head); color: var(--text); }
+
+    /* ── Main layout ─────────────────────────────── */
+    .main { display: grid; grid-template-columns: 320px minmax(0, 1fr); gap: 1.25rem; }
+
+    /* ── Cards ───────────────────────────────────── */
+    .card {
+      background: var(--surface);
+      border: 0.5px solid var(--border);
+      border-radius: var(--radius-lg);
+      padding: 1.25rem;
+      margin-bottom: 1.25rem;
+    }
+    .card:last-child { margin-bottom: 0; }
+    .card-title {
+      font-family: var(--font-head);
+      font-size: 11px;
+      font-weight: 700;
+      color: var(--muted);
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      margin-bottom: 1rem;
+    }
+
+    /* ── Form ────────────────────────────────────── */
+    .field { margin-bottom: 12px; }
+    .field label { display: block; font-size: 12px; color: var(--muted); margin-bottom: 5px; }
+    select, input[type="number"] {
+      width: 100%;
+      background: var(--surface2);
+      border: 0.5px solid var(--border2);
+      border-radius: var(--radius);
+      color: var(--text);
+      font-family: var(--font-body);
+      font-size: 13px;
+      padding: 9px 12px;
+      outline: none;
+      appearance: none;
+      -webkit-appearance: none;
+      transition: border-color 0.2s;
+    }
+    select:focus, input[type="number"]:focus { border-color: var(--accent); }
+    .select-wrap { position: relative; }
+    .select-wrap::after {
+      content: '▾';
+      position: absolute;
+      right: 12px; top: 50%;
+      transform: translateY(-50%);
+      color: var(--muted);
+      pointer-events: none;
+      font-size: 12px;
+    }
+
+    .price-preview {
+      font-size: 12px;
+      color: var(--muted);
+      margin-bottom: 12px;
+      min-height: 16px;
+    }
+    .price-preview span { color: var(--accent2); font-weight: 500; }
+
+    .order-btn {
+      width: 100%;
+      background: var(--accent);
+      color: #fff;
+      border: none;
+      border-radius: var(--radius);
+      font-family: var(--font-head);
+      font-size: 14px;
+      font-weight: 700;
+      letter-spacing: 0.02em;
+      padding: 11px;
+      cursor: pointer;
+      transition: background 0.2s, transform 0.1s;
+    }
+    .order-btn:hover { background: #d4552e; }
+    .order-btn:active { transform: scale(0.98); }
+
+    /* ── Inventory ───────────────────────────────── */
+    .inv-row {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 7px 0;
+      border-bottom: 0.5px solid var(--border);
+    }
+    .inv-row:last-child { border-bottom: none; }
+    .inv-name { flex: 1; font-size: 13px; color: var(--text); }
+    .inv-bar-wrap { flex: 2; height: 5px; background: var(--surface2); border-radius: 3px; overflow: hidden; }
+    .inv-bar { height: 100%; border-radius: 3px; transition: width 0.5s ease; }
+    .inv-num { min-width: 22px; text-align: right; font-size: 12px; font-weight: 500; color: var(--text); }
+    .badge {
+      font-size: 10px;
+      padding: 2px 7px;
+      border-radius: 20px;
+      font-weight: 700;
+      font-family: var(--font-head);
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+    }
+    .badge-ok  { background: rgba(76,175,125,0.15); color: var(--green); }
+    .badge-low { background: rgba(224,160,64,0.15); color: var(--amber); }
+    .badge-out { background: rgba(224,82,82,0.15); color: var(--red); }
+
+    /* ── Chart ───────────────────────────────────── */
+    .legend {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin-bottom: 12px;
+      font-size: 11px;
+      color: var(--muted);
+    }
+    .legend-item { display: flex; align-items: center; gap: 5px; }
+    .legend-dot { width: 9px; height: 9px; border-radius: 2px; flex-shrink: 0; }
+
+    /* ── Order log ───────────────────────────────── */
+    .log-wrap { max-height: 140px; overflow-y: auto; }
+    .log-wrap::-webkit-scrollbar { width: 3px; }
+    .log-wrap::-webkit-scrollbar-track { background: transparent; }
+    .log-wrap::-webkit-scrollbar-thumb { background: var(--border2); border-radius: 2px; }
+    .log-item {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 12px;
+      padding: 5px 0;
+      border-bottom: 0.5px solid var(--border);
+      color: var(--text);
+    }
+    .log-item:last-child { border-bottom: none; }
+    .log-time { color: var(--muted); font-size: 11px; }
+    .log-empty { font-size: 12px; color: var(--muted); padding: 4px 0; }
+
+    /* ── Toast notifications ─────────────────────── */
+    #toast-area {
+      position: fixed;
+      top: 1.5rem;
+      right: 1.5rem;
+      z-index: 9999;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      pointer-events: none;
+    }
+    .toast {
+      background: var(--surface);
+      border: 0.5px solid var(--border2);
+      border-radius: var(--radius);
+      padding: 10px 14px;
+      font-size: 13px;
+      max-width: 290px;
+      color: var(--text);
+      opacity: 0;
+      transform: translateX(16px);
+      transition: opacity 0.3s, transform 0.3s;
+      display: flex;
+      align-items: flex-start;
+      gap: 8px;
+    }
+    .toast.show { opacity: 1; transform: translateX(0); }
+    .toast-ok   { border-left: 3px solid var(--green); }
+    .toast-warn { border-left: 3px solid var(--amber); }
+    .toast-err  { border-left: 3px solid var(--red); }
+    .toast-icon { font-size: 14px; flex-shrink: 0; margin-top: 1px; }
+
+    @media (max-width: 720px) {
+      body { padding: 1rem; }
+      .metrics { grid-template-columns: repeat(2, 1fr); }
+      .main { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+
+<div id="toast-area"></div>
+
+<div class="header">
+  <div>
+    <div class="logo">🍕 Pizza<span>Monitor</span></div>
+    <div class="header-sub">Order Monitoring System</div>
+  </div>
+  <div class="live-badge"><div class="live-dot"></div>Live</div>
+</div>
+
+<!-- Metrics -->
+<div class="metrics">
+  <div class="metric" style="--accent-line: var(--accent);">
+    <div class="metric-label">Total orders</div>
+    <div class="metric-val" id="m-orders">0</div>
+  </div>
+  <div class="metric" style="--accent-line: #4caf7d;">
+    <div class="metric-label">Total revenue</div>
+    <div class="metric-val" id="m-rev">₱0</div>
+  </div>
+  <div class="metric" style="--accent-line: var(--accent2);">
+    <div class="metric-label">Pizzas sold</div>
+    <div class="metric-val" id="m-sold">0</div>
+  </div>
+  <div class="metric" style="--accent-line: var(--red);">
+    <div class="metric-label">Low stock alerts</div>
+    <div class="metric-val" id="m-alerts" style="color: var(--amber);">0</div>
+  </div>
+</div>
+
+<!-- Main -->
+<div class="main">
+
+  <!-- Left column -->
+  <div>
+    <div class="card">
+      <div class="card-title">Place an order</div>
+
+      <div class="field">
+        <label>Pizza type</label>
+        <div class="select-wrap">
+          <select id="pizza-select" onchange="updatePreview()"></select>
+        </div>
+      </div>
+
+      <div class="field">
+        <label>Quantity</label>
+        <input type="number" id="qty-input" min="1" max="20" value="1" oninput="updatePreview()" />
+      </div>
+
+      <div class="price-preview" id="price-preview"></div>
+
+      <button class="order-btn" onclick="placeOrder()">Place Order</button>
+    </div>
+
+    <div class="card">
+      <div class="card-title">Inventory</div>
+      <div id="inv-list"></div>
+    </div>
+  </div>
+
+  <!-- Right column -->
+  <div>
+    <div class="card">
+      <div class="card-title">Orders by pizza type</div>
+      <div class="legend" id="chart-legend"></div>
+      <div style="position: relative; width: 100%; height: 240px;">
+        <canvas id="orderChart" role="img" aria-label="Bar chart showing number of orders per pizza type.">No orders yet.</canvas>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-title">Order log</div>
+      <div class="log-wrap" id="log-area">
+        <div class="log-empty">No orders placed yet.</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+  // ─────────────────────────────────────────────────────────────
+  //  OOP CLASSES
+  // ─────────────────────────────────────────────────────────────
+
+  /**
+   * Pizza — represents a pizza product with name, price, and stock.
+   * Encapsulates stock management and state checks.
+   */
+  class Pizza {
+    constructor(name, price, stock) {
+      this._name    = name;
+      this._price   = price;
+      this._stock   = stock;
+      this._maxStock = stock;
+    }
+
+    get name()     { return this._name; }
+    get price()    { return this._price; }
+    get stock()    { return this._stock; }
+    get maxStock() { return this._maxStock; }
+    get isLow()    { return this._stock > 0 && this._stock <= 5; }
+    get isOut()    { return this._stock === 0; }
+
+    /**
+     * Deducts qty from stock. Returns false if insufficient stock.
+     */
+    deduct(qty) {
+      if (qty > this._stock) return false;
+      this._stock -= qty;
+      return true;
+    }
+  }
+
+  /**
+   * Order — records a single placed order with pricing and timestamp.
+   */
+  class Order {
+    constructor(pizza, qty) {
+      this._pizza     = pizza.name;
+      this._qty       = qty;
+      this._unitPrice = pizza.price;
+      this._total     = pizza.price * qty;
+      this._time      = new Date();
+    }
+
+    get pizza()    { return this._pizza; }
+    get qty()      { return this._qty; }
+    get unitPrice(){ return this._unitPrice; }
+    get total()    { return this._total; }
+    get timeStr() {
+      return this._time.toLocaleTimeString([], {
+        hour: '2-digit', minute: '2-digit', second: '2-digit'
+      });
+    }
+  }
+
+  /**
+   * InventoryManager — manages the collection of Pizza objects.
+   * Provides lookup and stock-status queries.
+   */
+  class InventoryManager {
+    constructor(pizzas) {
+      this._pizzas = pizzas;
+    }
+
+    getAll()           { return this._pizzas; }
+    getByName(name)    { return this._pizzas.find(p => p.name === name); }
+    getIndexOf(name)   { return this._pizzas.findIndex(p => p.name === name); }
+    getLowStock()      { return this._pizzas.filter(p => p.isLow); }
+    getOutOfStock()    { return this._pizzas.filter(p => p.isOut); }
+  }
+
+  /**
+   * NotificationService — displays animated toast pop-up notifications.
+   * Supports three types: ok (green), warn (amber), err (red).
+   */
+  class NotificationService {
+    show(message, type = 'warn') {
+      const icons = { ok: '✓', warn: '⚠', err: '✗' };
+      const area  = document.getElementById('toast-area');
+      const el    = document.createElement('div');
+
+      el.className = `toast toast-${type}`;
+      el.innerHTML = `
+        <span class="toast-icon">${icons[type] || '●'}</span>
+        <span>${message}</span>
+      `;
+      area.appendChild(el);
+
+      requestAnimationFrame(() => el.classList.add('show'));
+
+      setTimeout(() => {
+        el.classList.remove('show');
+        setTimeout(() => el.remove(), 350);
+      }, 3500);
+    }
+  }
+
+  /**
+   * ChartManager — wraps Chart.js for live bar chart visualization.
+   * Call update(index, qty) to add orders and animate the chart.
+   */
+  class ChartManager {
+    constructor(canvasId, labels, colors) {
+      this._labels = labels;
+      this._data   = new Array(labels.length).fill(0);
+      this._colors = colors;
+
+      const ctx = document.getElementById(canvasId).getContext('2d');
+
+      this._chart = new Chart(ctx, {
+        type: 'bar',
+        data: {
+          labels,
+          datasets: [{
+            label: 'Orders',
+            data: [...this._data],
+            backgroundColor: colors.map(c => c + '99'),
+            borderColor: colors,
+            borderWidth: 1.5,
+            borderRadius: 5,
+            borderSkipped: false,
+          }]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          animation: { duration: 500, easing: 'easeOutQuart' },
+          plugins: {
+            legend: { display: false },
+            tooltip: {
+              backgroundColor: '#1a1916',
+              borderColor: 'rgba(255,255,255,0.1)',
+              borderWidth: 1,
+              titleColor: '#f0ede8',
+              bodyColor: '#8a8780',
+              callbacks: {
+                label: ctx => ` ${ctx.parsed.y} order${ctx.parsed.y !== 1 ? 's' : ''}`
+              }
+            }
+          },
+          scales: {
+            x: {
+              ticks: { color: '#8a8780', font: { size: 11, family: 'DM Sans' }, autoSkip: false, maxRotation: 30 },
+              grid: { display: false },
+              border: { color: 'rgba(255,255,255,0.08)' }
+            },
+            y: {
+              beginAtZero: true,
+              ticks: { color: '#8a8780', font: { size: 11 }, stepSize: 1 },
+              grid: { color: 'rgba(255,255,255,0.05)' },
+              border: { color: 'rgba(255,255,255,0.08)' }
+            }
+          }
+        }
+      });
+    }
+
+    update(index, qty) {
+      this._data[index] += qty;
+      this._chart.data.datasets[0].data = [...this._data];
+      this._chart.update('active');
+    }
+  }
+
+  // ─────────────────────────────────────────────────────────────
+  //  INITIALIZATION
+  // ─────────────────────────────────────────────────────────────
+
+  const PIZZA_COLORS = [
+    '#e8643a', '#4caf7d', '#5b8cf5', '#e0a040', '#a06be0', '#e05252'
+  ];
+
+  const pizzaList = [
+    new Pizza('Pepperoni',   299, 20),
+    new Pizza('Hawaiian',    279, 15),
+    new Pizza('Four Cheese', 289, 18),
+    new Pizza('BBQ Chicken', 319, 12),
+    new Pizza('Veggie',      259, 10),
+    new Pizza('Margherita',  249,  8),
+  ];
+
+  const inventory = new InventoryManager(pizzaList);
+  const notif     = new NotificationService();
+  let chartMgr;
+  const orders    = [];
+  let alertCount  = 0;
+  let totalSold   = 0;
+
+  // ─────────────────────────────────────────────────────────────
+  //  UI BUILDERS
+  // ─────────────────────────────────────────────────────────────
+
+  function buildSelect() {
+    const sel = document.getElementById('pizza-select');
+    inventory.getAll().forEach(p => {
+      const opt = document.createElement('option');
+      opt.value       = p.name;
+      opt.textContent = `${p.name}  —  ₱${p.price}`;
+      sel.appendChild(opt);
+    });
+    updatePreview();
+  }
+
+  function updatePreview() {
+    const name = document.getElementById('pizza-select').value;
+    const qty  = parseInt(document.getElementById('qty-input').value) || 1;
+    const p    = inventory.getByName(name);
+    if (!p) return;
+    document.getElementById('price-preview').innerHTML =
+      `Stock: ${p.stock} &nbsp;|&nbsp; Subtotal: <span>₱${(p.price * qty).toLocaleString()}</span>`;
+  }
+
+  function buildLegend() {
+    const legend = document.getElementById('chart-legend');
+    legend.innerHTML = '';
+    inventory.getAll().forEach((p, i) => {
+      const span = document.createElement('span');
+      span.className = 'legend-item';
+      span.innerHTML = `<span class="legend-dot" style="background:${PIZZA_COLORS[i]}"></span>${p.name}`;
+      legend.appendChild(span);
+    });
+  }
+
+  function renderInventory() {
+    const list = document.getElementById('inv-list');
+    list.innerHTML = '';
+    inventory.getAll().forEach(p => {
+      const pct      = Math.round((p.stock / p.maxStock) * 100);
+      const barColor = p.isOut ? '#e05252' : p.isLow ? '#e0a040' : '#4caf7d';
+      const badge    = p.isOut
+        ? `<span class="badge badge-out">Out</span>`
+        : p.isLow
+          ? `<span class="badge badge-low">Low</span>`
+          : `<span class="badge badge-ok">OK</span>`;
+
+      const row = document.createElement('div');
+      row.className = 'inv-row';
+      row.innerHTML = `
+        <span class="inv-name">${p.name}</span>
+        <div class="inv-bar-wrap">
+          <div class="inv-bar" style="width:${pct}%; background:${barColor};"></div>
+        </div>
+        <span class="inv-num">${p.stock}</span>
+        ${badge}
+      `;
+      list.appendChild(row);
+    });
+  }
+
+  function appendLog(order) {
+    const area  = document.getElementById('log-area');
+    const empty = area.querySelector('.log-empty');
+    if (empty) empty.remove();
+
+    const row = document.createElement('div');
+    row.className = 'log-item';
+    row.innerHTML = `
+      <span>${order.qty}× ${order.pizza} — ₱${order.total.toLocaleString()}</span>
+      <span class="log-time">${order.timeStr}</span>
+    `;
+    area.insertBefore(row, area.firstChild);
+  }
+
+  function updateMetrics() {
+    const totalRev = orders.reduce((s, o) => s + o.total, 0);
+    document.getElementById('m-orders').textContent = orders.length;
+    document.getElementById('m-rev').textContent    = '₱' + totalRev.toLocaleString();
+    document.getElementById('m-sold').textContent   = totalSold;
+    document.getElementById('m-alerts').textContent = alertCount;
+  }
+
+  // ─────────────────────────────────────────────────────────────
+  //  ORDER PLACEMENT
+  // ─────────────────────────────────────────────────────────────
+
+  function placeOrder() {
+    const name = document.getElementById('pizza-select').value;
+    const qty  = parseInt(document.getElementById('qty-input').value);
+
+    if (!qty || qty < 1) {
+      notif.show('Please enter a valid quantity.', 'err');
+      return;
+    }
+
+    const pizza = inventory.getByName(name);
+    if (!pizza) return;
+
+    if (pizza.isOut) {
+      notif.show(`${name} is out of stock!`, 'err');
+      return;
+    }
+
+    if (qty > pizza.stock) {
+      notif.show(`Only ${pizza.stock} ${name} left — cannot fill ${qty}.`, 'err');
+      return;
+    }
+
+    // Deduct stock
+    pizza.deduct(qty);
+
+    // Record order
+    const order = new Order(pizza, qty);
+    orders.push(order);
+    totalSold += qty;
+
+    // Update chart
+    const idx = inventory.getIndexOf(name);
+    chartMgr.update(idx, qty);
+
+    // Update UI
+    appendLog(order);
+    updateMetrics();
+    renderInventory();
+    updatePreview();
+
+    notif.show(`Order placed: ${qty}× ${name} — ₱${order.total.toLocaleString()}`, 'ok');
+
+    // Check for low / out-of-stock
+    inventory.getLowStock().forEach(p => {
+      notif.show(`Low stock: ${p.name} — only ${p.stock} left!`, 'warn');
+      alertCount++;
+    });
+    inventory.getOutOfStock().forEach(p => {
+      notif.show(`${p.name} is now out of stock!`, 'err');
+    });
+
+    updateMetrics();
+  }
+
+  // ─────────────────────────────────────────────────────────────
+  //  BOOT
+  // ─────────────────────────────────────────────────────────────
+
+  window.addEventListener('DOMContentLoaded', () => {
+    buildSelect();
+    chartMgr = new ChartManager(
+      'orderChart',
+      inventory.getAll().map(p => p.name),
+      PIZZA_COLORS
+    );
+    renderInventory();
+    buildLegend();
+  });
+</script>
+</body>
+</html>
